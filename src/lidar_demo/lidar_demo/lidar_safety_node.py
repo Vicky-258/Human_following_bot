@@ -16,11 +16,11 @@ class LidarSafetyNode(Node):
         # ===== SAFETY PARAMETERS =====
         self.FRONT_ANGLE = math.radians(30)   # ±30°
         self.OBSTACLE_DIST = 0.6              # meters
-        self.STOP_DIST = 0.25                 # meters (DO NOT CHANGE)
+        self.STOP_DIST = 0.25                 # meters 
         self.MIN_WIDTH_POINTS = 8             # NEW: robustness
         self.RAPID_DROP = 0.3                 # meters
         self.TIME_WINDOW = 0.2                # seconds
-        self.RECOVERY_TIME = 2.0              # seconds (Member_2 requirement)
+        self.RECOVERY_TIME = 2.0              # seconds 
 
         # ===== INTERNAL STATE =====
         self.prev_min_dist = None

@@ -1,4 +1,6 @@
 import rclpy
+import serial
+import time
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 
@@ -10,7 +12,23 @@ class SimpleMotorController(Node):
 
     def __init__(self):
         super().__init__('motor_controller')
-        
+
+        # Parameters
+        self.declare_parameter('serial_port', '/dev/ttyACM0')
+        self.declare_parameter('baud_rate', 115200)
+
+        self.serial_port_name = self.get_parameter('serial_port').get_parameter_value().string_value
+        self.baud_rate = self.get_parameter('baud_rate').get_parameter_value().integer_value
+
+        # Serial Connection
+        self.ser = None
+        try:
+            self.ser = serial.Serial(self.serial_port_name, self.baud_rate, timeout=1.0)
+            self.get_logger().info(f"Connected to Serial Port: {self.serial_port_name} at {self.baud_rate}")
+        except serial.SerialException as e:
+            self.get_logger().error(f"Failed to connect to serial port {self.serial_port_name}: {e}")
+            self.get_logger().warn("Running in STUB mode (Hardware not connected)")
+
         # Subscribe ONLY to /cmd_vel
         self.subscription = self.create_subscription(
             Twist,
@@ -18,10 +36,8 @@ class SimpleMotorController(Node):
             self.cmd_vel_callback,
             10
         )
-        self.subscription  # prevent unused variable warning
-
+        
         self.get_logger().info("Actuation Module Started. Ready to execute commands.")
-        self.get_logger().info("WARNING: Hardware interface is STUBBED.")
 
     def cmd_vel_callback(self, msg):
         """
@@ -55,14 +71,24 @@ class SimpleMotorController(Node):
 
     def send_to_hardware(self, left, right):
         """
-        Stubbed hardware interface.
-        In a real system, this would write to Serial/I2C/PWM.
-        MEMBER 1: Implement your Arduino Serial Protocol here.
-        Example:
+        Sends motor commands to the hardware via Serial.
+        Protocol: "L:<left>,R:<right>\\n"
         """
-        # cmd_str = f"L:{left:.2f},R:{right:.2f}\n"
-        # self.serial_port.write(cmd_str.encode())
-        self.get_logger().info(f"Writing to Hardware (Stub): L={left:.2f}, R={right:.2f}")
+        if self.ser and self.ser.is_open:
+            try:
+                cmd_str = f"L:{left:.2f},R:{right:.2f}\n"
+                self.ser.write(cmd_str.encode('utf-8'))
+            except serial.SerialException as e:
+                self.get_logger().error(f"Serial write failed: {e}")
+        else:
+            # Fallback for debugging/stub
+            self.get_logger().debug(f"Writing to Hardware (Stub/Disconnected): L={left:.2f}, R={right:.2f}")
+
+    def destroy_node(self):
+        if self.ser and self.ser.is_open:
+            self.ser.close()
+            self.get_logger().info("Serial port closed")
+        super().destroy_node()
 
 def main(args=None):
     rclpy.init(args=args)
